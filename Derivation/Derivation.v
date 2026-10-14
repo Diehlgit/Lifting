@@ -250,7 +250,7 @@ Qed.
 
 Theorem mapping_not_change_deriving {T}: forall (v':variational_primitive_type T) (conf:feat_config) (p:T) (f:T->T),
   derive_primitive v' conf = Some p ->
-  derive_primitive (List.map (fun '(n, pc) => (f n, pc)) v') conf = Some (f p).
+  derive_primitive (app_monop f v') conf = Some (f p).
 Proof.
   induction v';
   intros conf p f Hd.
@@ -264,30 +264,35 @@ Proof.
       apply IHv'. assumption.
 Qed.
 
+Lemma derive_guard {T} : forall conf (f : T -> T) p (v' : variational_primitive_type T),
+  derive_primitive (List.map (fun '(v, q) => (f v, pc_And p q)) v') conf
+  = if pc_eval conf p then option_map f (derive_primitive v' conf) else None.
+Proof.
+  intros conf f p v'.
+  induction v'.
+  - simpl. destruct (pc_eval conf p); reflexivity.
+  - destruct a. simpl.
+    destruct (pc_eval conf p); [destruct (pc_eval conf p0)|]; simpl.
+    + reflexivity.
+    + assumption.
+    + assumption.
+Qed.
+
 Theorem binop_not_change_deriving {T}: forall (v1' v2':variational_primitive_type T) (conf:feat_config) (p1 p2:T) (binop:T->T->T),
   derive_primitive v1' conf = Some p1 ->
   derive_primitive v2' conf = Some p2 ->
   derive_primitive (app_binop binop v1' v2') conf = Some (binop p1 p2).
 Proof.
-  induction v1'; intros.
-  - inversion H.
-  - destruct a.
-    rewrite app_binop_distributive.
-    simpl in H.
-    destruct (pc_eval conf p) eqn:EQ1.
-    + apply derive_l.
-      induction v2'. inversion H0.
-      destruct a. simpl in H0.
-      destruct (pc_eval conf p0) eqn:EQ2.
-      { simpl. rewrite EQ1, EQ2. simpl.
-        inversion H. inversion H0.
-        reflexivity. }
-      { simpl. rewrite EQ1, EQ2. simpl.
-        simpl in IHv2'. apply IHv2'.
-        assumption. }
-    + apply derive_r.
-      { apply derive_binop_none. assumption. }
-      { apply IHv1'; assumption. }
+  induction v1' as [|[n p] v1' IH]; intros; [discriminate|].
+  rewrite app_binop_distributive.
+  simpl in H. destruct (pc_eval conf p) eqn:Ep.
+  - injection H as <-. apply derive_l.
+    simpl. rewrite List.app_nil_r.
+    rewrite derive_guard, Ep, H0. reflexivity.
+  - apply derive_r.
+    + simpl. rewrite List.app_nil_r.
+      rewrite derive_guard, Ep. reflexivity.
+    + apply IH; assumption.
 Qed.
 
 (* derivation existance implies derive_primitive exists *)

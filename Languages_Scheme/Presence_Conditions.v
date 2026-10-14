@@ -31,6 +31,13 @@ Fixpoint pc_eval (cfg : feat_config) (pc : pc) : bool :=
    base type (T) with their corresponding presence conditions. *)
 Definition variational_primitive_type T : Type := list (T * pc).
 
+(* A unary operator simply maps the given function over the primtives *)
+
+Definition app_monop {T} (op : T -> T) (v' : variational_primitive_type T) : (variational_primitive_type T) :=
+  map (fun '(v, pc) => ((op v), pc)) v'.
+
+Compute app_monop S [(1,pc_True);(0,pc_False)].
+
 (* A binary operator like addition over variational natural values
    would need to operate over all combinations of naturals and
    presence conditions pairs. Much like vector product.

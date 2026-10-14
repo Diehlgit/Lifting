@@ -81,7 +81,7 @@ Inductive step': tm' -> tm' -> Prop :=
       step' (succ' t') (succ' t'')
   | ST_SuccConst': forall n',
       step' (succ' (const' n'))
-      (const' (List.map (fun '(n,pc) => ((S n), pc)) n'))
+      (const' (app_monop S n'))
   
   | ST_Add1' : forall t1' t1'' t2',
       step' t1' t1'' ->
