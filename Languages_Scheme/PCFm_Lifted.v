@@ -35,6 +35,18 @@ Inductive value' : tm' -> Prop :=
   | v_lnil' : value' nil'
   | v_lcons' : forall v1' v2', value' v1' -> value' v2' -> value' (cons' v1' v2').
 
+(* Analyses results are limted to number and list values.
+   An analysis function that returns functions as analysis results
+   is out of the scope of this theory. Although it should be 
+   possible to reason about it by extending the notion of derivation. *)
+(* TODO: Revisit this definition to make it less repetitive *)
+Inductive analysis_result': tm' -> Prop :=
+  | ar_nat   : forall n', analysis_result' (const' n')
+  | ar_lnil  : analysis_result' nil'
+  | ar_lcons : forall r1' r2', analysis_result' r1' ->
+                               analysis_result' r2' ->
+                               analysis_result' (cons' r1' r2').
+
 Fixpoint subst' (x:string) (s' t': tm'): tm' :=
   match t' with
   | var' y => if String.eqb x y then s' else t'

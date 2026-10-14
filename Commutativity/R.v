@@ -339,26 +339,13 @@ Proof.
   - constructor. reflexivity.
 Qed.
 
-(* Analyses results are limted to number and list values.
-   An analysis function that returns functions as analysis results
-   is out of the scope of this theory. Although it should be 
-   possible to reason about by extending the notion of derivation. *)
-(* TODO: Revisit this definition to make it less repetitive *)
-Inductive analysis_result: tm -> Prop :=
-  | v_nat : forall n, analysis_result (const n)
-  | v_lnil : analysis_result nil
-  | v_lcons : forall v1 v2, analysis_result v1 ->
-                            analysis_result v2 ->
-                            analysis_result (cons v1 v2).
-
-Lemma analysis_result_derives: forall conf r r',
+Lemma analysis_result_derives: forall conf r,
   analysis_result r ->
-  R conf r r' ->
-  derive conf r' = Some r.
+  forall t', R conf r t' ->
+  derive conf t' = Some r.
 Proof.
-  intros conf r r' Hr HR.
-  generalize dependent r'.
-  induction Hr; intros;
+  intros conf r Hr.
+  induction Hr; intros t' HR;
   inversion HR; subst.
   - assumption.
   - reflexivity.
@@ -413,7 +400,7 @@ Proof.
   pose proof (R_app _ _ _ _ _ H0 H).
   pose proof (R_mstep _ _ _ Hms _ H1) as [r' [H2 H3]].
   clear - H2 H3 Hr.
-  pose proof (analysis_result_derives conf r r' Hr H3).
+  pose proof (analysis_result_derives conf r Hr r' H3).
   exists r'; split;
   assumption.
 Qed.
