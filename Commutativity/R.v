@@ -119,84 +119,6 @@ Proof.
     exists t2. assumption.
 Qed.
 
-(* The two next lemmas state that if a related term is reducible
-   so is their counterpart  *)
-
-Lemma R_step: forall conf t1 t1',
-  R conf t1 t1' -> (exists t2, step t1 t2) -> exists t2', step' t1' t2'.
-Proof.
-  intros conf t1 t1' HR.
-  induction HR; intros [t21 Hstep]; inversion Hstep; subst.
-(* R_App *)
-  - pose proof (IHHR1 (ex_intro _ t1'0 H2)) as [t2'' H3]. eexists. apply ST_App'. eassumption.
-  - inversion HR1; subst. eexists. apply ST_AppAbs'.
-(* R_Fixp *)
-  - inversion HR; subst. eexists. apply ST_FixpAbs'.
-  - pose proof (IHHR (ex_intro _ t2 H0)) as [t'' H3]. eexists. apply ST_Fixp'. eassumption.
-(* R_Succ *)
-  - pose proof (IHHR (ex_intro _ t2 H0)) as [t'' H3]. eexists. apply ST_Succ'. eassumption.
-  - inversion HR; subst. eexists. apply ST_SuccConst'.
-(* R_Add *)
-  - pose proof (IHHR1 (ex_intro _ t1'0 H2)) as [t2'' H3]. eexists. apply ST_Add1'. eassumption.
-  - pose proof (IHHR2 (ex_intro _ t2'0 H3)) as [t2'' H4]. eexists. apply ST_Add2'.
-    + rewrite value_R_value' in H1; eassumption.
-    + eassumption.
-  - inversion HR1; inversion HR2; subst. eexists. apply ST_AddConst'.
-(* R_Cons *)
-  - pose proof (IHHR1 (ex_intro _ t2 H2)) as [h'' H3]. eexists. apply ST_Cons1'. eassumption.
-  - pose proof (IHHR2 (ex_intro _ t3 H3)) as [t3' H4]. eexists. apply ST_Cons2'.
-    + rewrite value_R_value' in H1; eassumption.
-    + eassumption.
-(* R_Case *)
-  - pose proof (IHHR1 (ex_intro _ t2 H5)) as [t2' H3]. eexists. apply ST_Case1'. eassumption.
-  - inversion HR1; subst. eexists. apply ST_CaseNil'.
-  - inversion HR1; subst. eexists. apply ST_CaseCons'.
-    + rewrite value_R_value' in H5; eassumption.
-    + rewrite value_R_value' in H6; eassumption.
-Qed.
-
-Lemma R_step': forall conf t1 t1',
-  R conf t1 t1' -> (exists t2', step' t1' t2') -> exists t2, step t1 t2.
-Proof.
-  intros conf t1 t1' HR.
-  induction HR; intros [t21 Hstep]; inversion Hstep; subst.
-(* R_App *)
-  - pose proof (IHHR1 (ex_intro _ t1'' H2)) as [t2'' H3]. eexists. apply ST_App. eassumption.
-  - inversion HR1; subst. eexists. apply ST_AppAbs.
-(* R_Fixp *)
-  - inversion HR; subst. eexists. apply ST_FixpAbs.
-  - pose proof (IHHR (ex_intro _ t2' H0)) as [t'' H3]. eexists. apply ST_Fixp. eassumption.
-(* R_Succ *)
-  - pose proof (IHHR (ex_intro _ t'' H0)) as [t''' H3]. eexists. apply ST_Succ. eassumption.
-  - inversion HR; subst. eexists. apply ST_SuccConst.
-(* R_Add *)
-  - pose proof (IHHR1 (ex_intro _ t1'' H2)) as [t2'' H3]. eexists. apply ST_Add1. eassumption.
-  - pose proof (IHHR2 (ex_intro _ t2'' H3)) as [t2''' H4]. eexists. apply ST_Add2.
-    + rewrite <- value_R_value' in H1; eassumption.
-    + eassumption.
-  - inversion HR1; inversion HR2; subst. eexists. apply ST_AddConst.
-(* R_Cons *)
-  - pose proof (IHHR1 (ex_intro _ t2' H2)) as [h'' H3]. eexists. apply ST_Cons1. eassumption.
-  - pose proof (IHHR2 (ex_intro _ t3' H3)) as [t3'' H4]. eexists. apply ST_Cons2.
-    + rewrite <- value_R_value' in H1; eassumption.
-    + eassumption.
-(* R_Case *)
-  - pose proof (IHHR1 (ex_intro _ t2' H5)) as [t2'' H3]. eexists. apply ST_Case1. eassumption.
-  - inversion HR1; subst. eexists. apply ST_CaseNil.
-  - inversion HR1; subst. eexists. apply ST_CaseCons.
-    + rewrite <- value_R_value' in H5; eassumption.
-    + rewrite <- value_R_value' in H6; eassumption.
-Qed.
-
-Corollary R_redux_iff: forall conf t1 t1',
-  R conf t1 t1' ->
-  (exists t2, step t1 t2) <-> (exists t2', step' t1' t2').
-Proof.  
-  intros. split.
-  - eapply R_step; eauto.
-  - eapply R_step'; eauto.
-Qed.
-
 (* The next lemma states that reducing related terms
    yields related terms *)
 Lemma step_R_step' : forall conf t1 t1',
@@ -298,6 +220,104 @@ Proof.
       * repeat apply subst_R_subst'; assumption.
 Qed.
 
+(* The converse direction of the previous lemma. *)
+Lemma step'_R_step : forall conf t1 t1',
+  R conf t1 t1' ->
+  forall t2', step' t1' t2' ->
+    exists t2, step t1 t2 /\ R conf t2 t2'.
+Proof.
+  intros conf t1 t1' HR.
+  induction HR; intros t20' Hstep';
+    try solve_by_inverts 1.
+  (* app *)
+  - inversion Hstep'; subst.
+    (* ST_App *)
+    + apply IHHR1 in H2 as [t [Hstep HR]].
+      exists (app t t2). split;
+      constructor; assumption.
+    (* ST_AppAbs *)
+    + inversion HR1; subst.
+      exists (subst x t2 t). split.
+      constructor.
+      apply subst_R_subst'; assumption.
+  (* fixp *)
+  - inversion Hstep'; subst.
+    (* ST_FixpAbs *)
+    + inversion HR; subst.
+      eexists; repeat econstructor; eassumption.
+    (* ST_Fixp *)
+    + apply IHHR in H0 as [t2 [Hstep HR']].
+      exists (fixp t2).
+      repeat constructor; assumption.
+  (* succ *)
+  - inversion Hstep'; subst.
+    (* ST_Succ *)
+    + apply IHHR in H0 as [t2 [Hstep HR']].
+      exists (succ t2).
+      repeat constructor; assumption.
+    (* ST_SuccConst *)
+    + inversion HR; subst.
+      apply derive_to_primitive in H1.
+      apply mapping_not_change_deriving with (f:=S) in H1.
+      eexists. split. 
+      * apply ST_SuccConst. 
+      * econstructor.
+        simpl. erewrite H1.
+        reflexivity.
+  (* add *)
+  - inversion Hstep'; subst.
+    (* ST_Add1 *)
+    + apply IHHR1 in H2 as [t0 [Hstep HR']].
+      exists (add t0 t2). split;
+      repeat constructor; assumption.
+    (* ST_Add2 *)
+    + apply IHHR2 in H3 as [t3 [Hstep HR']].
+      exists (add t1 t3). split.
+      * apply (value_R_value' _ _ _ HR1) in H1.
+        apply (ST_Add2 _ _ _ H1). assumption.
+      * repeat constructor; assumption.
+    (* ST_AddConst *)
+    + clear IHHR1 IHHR2.
+      inversion HR1;
+      inversion HR2; subst.
+      exists (const (n + n0)). split.
+      constructor.
+      apply derive_to_primitive in H1, H4.
+      pose proof (binop_not_change_deriving _ _ _ _ _ Nat.add H1 H4).
+      constructor. simpl.
+      rewrite H. reflexivity.
+  (* cons *)
+  - inversion Hstep'; subst.
+    (* ST_Cons1 *)
+    + apply IHHR1 in H2 as [t2 [Hstep HR']].
+      exists (cons t2 t). split;
+      constructor; assumption.
+    (* ST_Cons2 *)
+    + apply (value_R_value' _ _ _ HR1) in H1.
+      apply IHHR2 in H3 as [t3 [Hstep HR']].
+      exists (cons h t3). split;
+      constructor; assumption.
+  (* case *)
+  - inversion Hstep'; subst.
+    (* ST_Case1 *)
+    + apply IHHR1 in H5 as [t2 [Hstep HR']].
+    exists (case t2 tnil x y tcons). split;
+    constructor; assumption.
+    (* ST_CaseNil *)
+    + inversion HR1.
+      exists tnil. split.
+      apply ST_CaseNil.
+      assumption.
+    (* ST_CaseCons *)
+    + inversion HR1; subst.
+      exists (subst y t0 (subst x h tcons)).
+      split.
+      * apply (value_R_value' _ _ _ H2) in H5.
+        apply (value_R_value' _ _ _ H3) in H6.
+        apply ST_CaseCons; assumption.
+      * repeat apply subst_R_subst'; assumption.
+Qed.
+
 (* A variational value (either a list or a number) is always
    related to its derivation *)
 Lemma derive_R: forall conf t' t,
@@ -358,28 +378,28 @@ Qed.
 
 (* If a related term has a normal form then its counterpart also
    has a normal form and both normal forms are related with each other *)
-Lemma R_mstep: forall conf t v,
-  step_normal_form_of t v ->
-  forall t', R conf t t' ->
-  exists v', step'_normal_form_of t' v' /\
-  R conf v v'.
+Lemma R_mstep: forall conf t t',
+  R conf t t' ->
+  forall v, step_normal_form_of t v ->
+    exists v', step'_normal_form_of t' v' /\ R conf v v'.
 Proof.
-  intros conf t v [Hms Hnf].
+  intros conf t t' HR v [Hms Hnf].
+  generalize dependent t'.
   induction Hms; intros t' HR.
-  - eexists t'. split; [split|].
+  - exists t'. split; [split|].
     + apply multi_refl.
-    + intros Hstep.
-      apply Hnf; clear Hnf.
-      apply R_redux_iff in HR as [_ HR].
-      apply HR, Hstep.
+    + intros [t2' Hstep'].
+      apply Hnf.
+      pose proof (step'_R_step _ _ _ HR _ Hstep')
+        as [y [Hstep _]].
+      exists y. assumption.
     + assumption.
   - rename t' into x'.
     pose proof (step_R_step' _ _ _ HR _ H)
      as [y' [H' HR']].
     apply (IHHms Hnf) in HR' as [v' [[Hms' Hnf'] HR']].
     exists v'. split; [split|]; try assumption.
-    eapply (multi_step _ _ _ _ H') in Hms'.
-    assumption.
+    apply (multi_step _ _ _ _ H' Hms').
 Qed.
 
 (* The main commutativity theorem. 
@@ -398,7 +418,7 @@ Proof.
   pose proof (derive_R conf spl p Hd).
   pose proof (lift_R conf analysis).
   pose proof (R_app _ _ _ _ _ H0 H).
-  pose proof (R_mstep _ _ _ Hms _ H1) as [r' [H2 H3]].
+  pose proof (R_mstep _ _ _ H1 _ Hms) as [r' [H2 H3]].
   clear - H2 H3 Hr.
   pose proof (analysis_result_derives conf r Hr r' H3).
   exists r'; split;
