@@ -402,6 +402,30 @@ Proof.
     apply (multi_step _ _ _ _ H' Hms').
 Qed.
 
+Lemma R_mstep': forall conf t t',
+  R conf t t' ->
+  forall v', step'_normal_form_of t' v' ->
+    exists v, step_normal_form_of t v /\ R conf v v'.
+Proof.
+  intros conf t t' HR v' [Hms Hnf].
+  generalize dependent t.
+  induction Hms; intros t HR.
+  - exists t. split; [split|].
+    + apply multi_refl.
+    + intros [t2 Hstep].
+      apply Hnf.
+      pose proof (step_R_step' _ _ _ HR _ Hstep)
+        as [y [Hstep' _]].
+      exists y. assumption.
+    + assumption.
+  - rename t into x'.
+    pose proof (step'_R_step _ _ _ HR _ H)
+     as [y' [H' HR']].
+    apply (IHHms Hnf) in HR' as [v' [[Hms' Hnf'] HR']].
+    exists v'. split; [split|]; try assumption.
+    apply (multi_step _ _ _ _ H' Hms').
+Qed.
+
 (* The main commutativity theorem. 
    If the traditional analysis path yields an
    analysis result then the lifted path yields a
@@ -409,18 +433,39 @@ Qed.
    same analysis result *)
 Theorem commutativity: forall conf analysis spl p r,
   derive conf spl = Some p ->
-  analysis_result r ->
   step_normal_form_of (app analysis p) r ->
   exists r', step'_normal_form_of (app' (lift analysis) spl) r' /\
-  derive conf r' = Some r.
+  (analysis_result r -> derive conf r' = Some r).
 Proof.
-  intros conf analysis spl p r Hd Hr Hms.
+  intros conf analysis spl p r Hd Hms.
   pose proof (derive_R conf spl p Hd).
   pose proof (lift_R conf analysis).
   pose proof (R_app _ _ _ _ _ H0 H).
   pose proof (R_mstep _ _ _ H1 _ Hms) as [r' [H2 H3]].
-  clear - H2 H3 Hr.
-  pose proof (analysis_result_derives conf r Hr r' H3).
-  exists r'; split;
+  clear - H2 H3.
+  exists r'; split.
   assumption.
+  intros Hr. apply (analysis_result_derives conf r Hr r' H3).
+Qed.
+
+(* The next Theorem states the converse direction:
+   If there is a variability-aware result then the
+   traditional analysis path yields a result that is
+   achievable through derivation of the
+   variability-aware one. *)
+Theorem commutativity': forall conf analysis spl p r',
+    derive conf spl = Some p ->
+    step'_normal_form_of (app' (lift analysis) spl) r' ->
+    exists r, step_normal_form_of (app analysis p) r /\
+    (analysis_result r -> derive conf r' = Some r).
+Proof.
+  intros conf analysis spl p r' Hd Hms.
+  pose proof (derive_R conf spl p Hd).
+  pose proof (lift_R conf analysis).
+  pose proof (R_app _ _ _ _ _ H0 H).
+  pose proof (R_mstep' _ _ _ H1 _ Hms) as [r [H2 H3]].
+  clear - H2 H3.
+  exists r; split.
+  assumption.
+  intros Hr. apply (analysis_result_derives conf r Hr r' H3).
 Qed.
